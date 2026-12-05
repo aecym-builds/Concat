@@ -32,8 +32,9 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        // The shipping app's id: this replaces the Slint app on the phone.
-        applicationId = "app.concat.editor"
+        // The fork's id: beside the official app, not over it — the same id
+        // with a different signature is an install Android refuses.
+        applicationId = "app.concat.editor.fork"
         minSdk = 26
         targetSdk = 35
         versionCode = concatVersionCode

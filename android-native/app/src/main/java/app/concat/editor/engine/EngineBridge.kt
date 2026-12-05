@@ -32,6 +32,18 @@ interface EngineBridge {
 
     /** The picture and sound of an open project. */
     fun preview(projectPath: String): PreviewBridge
+
+    /** Whether the API server (Settings › Automation) is on. */
+    fun serverEnabled(): Boolean
+
+    /** The address the API server listens on, or "" while it is off. */
+    fun serverAddress(): String
+
+    /** The token a caller must present, or "" while the server is off. */
+    fun serverToken(): String
+
+    /** Turns the API server on or off, and remembers the choice. */
+    fun setServerEnabled(enabled: Boolean)
 }
 
 /** One project's picture and sound. */

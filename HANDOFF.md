@@ -15,6 +15,13 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
 - 2026-12-06: Fork created at github.com/aecym-builds/Concat.
 - 2026-12-06: Milestone 2 planned (Intents + Deep Links) — plan in PLAN.md;
   comes after Milestone 1, does not replace the socket server.
+- 2026-12-06: Milestone 1 implemented on the `android-api` branch (9 files,
+  unmerged): `concat-server` dep in `concat-mobile`, `open_projects()`
+  getter in `concat-api`, server lifecycle in `concat-mobile/src/api.rs`,
+  start from `NativeEngineBridge.kt` init (default ON), Automation section
+  in `SettingsScreen.kt`, applicationId `app.concat.editor.fork`. NOT
+  compiled anywhere yet — no Rust/Android toolchain on the build VM; CI
+  is the first compile.
 
 ## Next
 - 1. Build the base now (Dec 6 decision — supersedes the wait on #980):
@@ -23,13 +30,14 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
      ship the fork.
 - 2. Decide the applicationId: keep `app.concat.editor` (must uninstall the
      official app first) or fork id (side-by-side install). Recommended: fork id.
-- 3. Milestone 1 (socket server — Rust + Kotlin + CI + test): `concat-server`
-     dep in `concat-mobile`, one-line `open_projects()` getter in `concat-api`,
-     server lifecycle in `concat-mobile/src/api.rs` (`start_server` /
-     `server_token` / `server_address` / `stop_server`), token persisted,
-     roots set explicitly; call start from `NativeEngineBridge.kt` init;
-     Automation section in `SettingsScreen.kt` (toggle, address, token + copy).
-- 4. Milestone 1 CI + test: push to fork `android-api` → open a PR to `main`
+- 3. Milestone 1 (socket server — Rust + Kotlin) — IMPLEMENTED Dec 6 on
+     `android-api`, awaiting CI build. `concat-server` dep in `concat-mobile`,
+     one-line `open_projects()` getter in `concat-api`, server lifecycle in
+     `concat-mobile/src/api.rs` (`start_server` / `server_token` /
+     `server_address` / `stop_server`), token persisted, roots set explicitly;
+     start from `NativeEngineBridge.kt` init (default ON); Automation section
+     in `SettingsScreen.kt` (toggle, address, token + copy).
+- 4. Milestone 1 CI + test (NEXT STEP): push to fork `android-api` → open a PR to `main`
      (or workflow_dispatch) — mobile.yml runs on pull_request / push to main /
      workflow_dispatch; a push to the branch alone builds nothing. The run
      uploads the arm64 APK artifact `Concat-android-arm64` → install on the

@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ import app.concat.editor.ui.Palette
 import app.concat.editor.ui.editor.ModelFacts
 import app.concat.editor.ui.icons.ConcatIcons
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -72,14 +74,41 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _version = MutableStateFlow<VersionInfo?>(null)
     val version: StateFlow<VersionInfo?> = _version
 
+    /** The Automation server: on or off, and its address and token while on. */
+    data class AutomationState(val enabled: Boolean, val address: String, val token: String)
+    private val _automation = MutableStateFlow(AutomationState(false, "", ""))
+    val automation: StateFlow<AutomationState> = _automation
+
     fun load() {
         models.refresh()
+        loadAutomation()
         viewModelScope.launch {
             _version.value = try {
                 app.api.version()
             } catch (_: Exception) {
                 null
             }
+        }
+    }
+
+    fun loadAutomation() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _automation.value = try {
+                val engine = app.api.engine
+                AutomationState(engine.serverEnabled(), engine.serverAddress(), engine.serverToken())
+            } catch (_: Exception) {
+                _automation.value
+            }
+        }
+    }
+
+    fun setAutomationEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                app.api.engine.setServerEnabled(enabled)
+            } catch (_: Exception) {
+            }
+            loadAutomation()
         }
     }
 }
@@ -119,6 +148,8 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
                 ModelRow(info, models.downloads[info.id]?.fraction, onDownload = { model.models.download(info) }, onDelete = { deleting = info })
             }
             if (!models.loaded) item { Text(stringResource(R.string.phoneCommon_loading), color = Palette.muted, fontSize = 12.sp) }
+            item { Heading(stringResource(R.string.settings_automation)) }
+            item { AutomationCard(model) }
             item { Heading(stringResource(R.string.settings_about)) }
             item {
                 Column(
@@ -175,6 +206,47 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
             confirmButton = { TextButton(onClick = model.models::dismissError) { Text(stringResource(R.string.phoneCommon_ok)) } },
             text = { Text(message) },
         )
+    }
+}
+
+/** The API server: on or off, and its address and token while on. */
+@Composable
+private fun AutomationCard(model: SettingsViewModel) {
+    val automation by model.automation.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showToken by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.phoneSettings_automationNote), color = Palette.muted, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.settings_automation), color = Palette.text, fontSize = 14.sp)
+            Switch(checked = automation.enabled, onCheckedChange = { model.setAutomationEnabled(it) })
+        }
+        if (automation.enabled) {
+            if (automation.address.isEmpty()) {
+                Text(stringResource(R.string.phoneSettings_automationFailed), color = Palette.muted, fontSize = 12.sp)
+            } else {
+                About(stringResource(R.string.settings_address), automation.address)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (showToken) automation.token else "•".repeat(16), color = Palette.text, fontSize = 14.sp)
+                    Row {
+                        TextButton(onClick = { showToken = !showToken }) {
+                            Text(stringResource(if (showToken) R.string.settings_hideTheToken else R.string.settings_showTheToken))
+                        }
+                        TextButton(onClick = {
+                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText("Concat", automation.token))
+                            copied = true
+                        }) {
+                            Text(stringResource(if (copied) R.string.phoneSettings_copied else R.string.settings_copyTheToken))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -589,6 +589,8 @@
   "phoneProjects.stopSearching": "Stop searching",
   "phoneProjects.untitled": "Untitled",
   "phoneSettings.app": "App",
+  "phoneSettings.automationFailed": "The server could not start.",
+  "phoneSettings.automationNote": "Serves the Concat API while the app is open, so a script or an agent on this phone can create, edit and export projects of its own.",
   "phoneSettings.captionsModels": "Captions models",
   "phoneSettings.copied": "Copied",
   "phoneSettings.copyDetails": "Copy details for a bug report",

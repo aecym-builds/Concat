@@ -373,6 +373,12 @@ impl Api {
         self.exporter.clone()
     }
 
+    /// The register of open projects, for an embedder that shares it with
+    /// a server, so a folder the window has open is refused there.
+    pub fn open_projects(&self) -> OpenProjects {
+        self.open.clone()
+    }
+
     /// Takes an embedder's export slot in place of its own, so "one export
     /// at a time" holds across a window and this API together.
     pub fn share_exporter(&mut self, exporter: Exporter) {

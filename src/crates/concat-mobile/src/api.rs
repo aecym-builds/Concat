@@ -18,6 +18,7 @@
 //! The picture and the sound stay where they were, on [`crate::Engine`]:
 //! the Surface it draws on and the clock it plays to are not requests.
 
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use concat_api::{Api, ApiError, AppDirs, Reply, Request, Response};
@@ -78,6 +79,8 @@ pub fn set_keep_awake(hook: Box<dyn KeepAwake>) {
 #[derive(uniffi::Object)]
 pub struct EditorApi {
     api: Arc<Mutex<Api>>,
+    dirs: AppDirs,
+    server: Mutex<Option<concat_server::Server>>,
 }
 
 #[uniffi::export]
@@ -102,7 +105,9 @@ impl EditorApi {
         #[cfg(target_os = "android")]
         concat_media::set_hardware_decode(true);
         Arc::new(EditorApi {
-            api: Arc::new(Mutex::new(Api::with_dirs(dirs, sink))),
+            api: Arc::new(Mutex::new(Api::with_dirs(dirs.clone(), sink))),
+            dirs,
+            server: Mutex::new(None),
         })
     }
 
@@ -120,6 +125,111 @@ impl EditorApi {
     pub fn preview(&self, project_path: String) -> Result<Arc<crate::Preview>, crate::MobileError> {
         crate::Preview::open(Arc::clone(&self.api), project_path)
     }
+
+    /// Starts the JSON-RPC API server on 127.0.0.1:7420, so a script or an
+    /// agent on this phone can drive the editor the way the desktop's
+    /// Automation page allows. Already running is fine. The token is
+    /// persisted under the config dir, so it survives restarts. The API
+    /// may write under the config dir, `projects_dir` and `media_dir`.
+    pub fn start_server(&self, projects_dir: String, media_dir: String) -> Result<(), crate::MobileError> {
+        let mut server = self
+            .server
+            .lock()
+            .map_err(|_| "the API server lock was poisoned".to_string())?;
+        if server.is_some() {
+            return Ok(());
+        }
+        let token = load_or_mint_token(&self.dirs.config)?;
+        let mut roots = vec![
+            self.dirs.config.clone(),
+            PathBuf::from(projects_dir),
+            PathBuf::from(media_dir),
+        ];
+        if let Some(parent) = self.dirs.config.parent() {
+            roots.push(parent.to_path_buf());
+        }
+        let (exporter, open) = {
+            let api = self.api.lock().map_err(|_| {
+                "the editor's API stopped after an earlier failure; restart the app".to_string()
+            })?;
+            (api.exporter(), api.open_projects())
+        };
+        let dirs = self.dirs.clone();
+        let config = concat_server::Config {
+            json: Some(
+                "127.0.0.1:7420"
+                    .parse()
+                    .map_err(|error| format!("127.0.0.1:7420 is not an address: {error}"))?,
+            ),
+            token: Some(token),
+            roots,
+            discovery: Some(concat_server::discovery::path_in(&dirs.config)),
+            ..concat_server::Config::default()
+        };
+        *server = Some(concat_server::Server::start(config, move |events| {
+            let mut api = Api::with_dirs(dirs, events);
+            api.share_exporter(exporter);
+            api.share_open_projects(open);
+            Ok(api)
+        })?);
+        Ok(())
+    }
+
+    /// The token a caller must present, or empty while the server is off.
+    pub fn server_token(&self) -> String {
+        self.server
+            .lock()
+            .map(|server| server.as_ref().map(concat_server::Server::token).unwrap_or_default())
+            .unwrap_or_default()
+    }
+
+    /// The address the server listens on, or empty while it is off.
+    pub fn server_address(&self) -> String {
+        self.server
+            .lock()
+            .map(|server| {
+                server
+                    .as_ref()
+                    .and_then(concat_server::Server::json_addr)
+                    .map(|address| address.to_string())
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Stops the server; the listeners close at once, the rest finishes
+    /// on its own thread. Off already is fine.
+    pub fn stop_server(&self) {
+        if let Ok(mut server) = self.server.lock() {
+            if let Some(server) = server.take() {
+                server.stop_detached();
+            }
+        }
+    }
+}
+
+/// The token the API server asks a caller to present, kept in a file
+/// under the config dir so it survives restarts. A missing or weak one is
+/// replaced with a freshly minted token.
+fn load_or_mint_token(config_dir: &Path) -> Result<String, String> {
+    let path = config_dir.join("automation-token");
+    if let Ok(token) = std::fs::read_to_string(&path) {
+        let token = token.trim().to_owned();
+        if concat_server::check_token(&token).is_ok() {
+            return Ok(token);
+        }
+    }
+    let token = concat_server::mint_token()?;
+    std::fs::create_dir_all(config_dir)
+        .map_err(|error| format!("could not create {}: {error}", config_dir.display()))?;
+    std::fs::write(&path, token.as_bytes())
+        .map_err(|error| format!("could not write {}: {error}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(token)
 }
 
 /// [`EditorApi::call`] on an API given.

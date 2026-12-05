@@ -74,6 +74,12 @@ class FakeEngineBridge(context: Context) : EngineBridge {
 
     override fun preview(projectPath: String): PreviewBridge = FakePreview(this, projectPath)
 
+    /** No engine, no server: the Automation section stays off. */
+    override fun serverEnabled(): Boolean = false
+    override fun serverAddress(): String = ""
+    override fun serverToken(): String = ""
+    override fun setServerEnabled(enabled: Boolean) = Unit
+
     private fun error(code: String, message: String) =
         JSONObject().put("error", JSONObject().put("code", code).put("message", message)).toString()
 

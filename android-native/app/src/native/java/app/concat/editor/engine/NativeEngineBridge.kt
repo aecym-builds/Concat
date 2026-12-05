@@ -6,6 +6,7 @@ package app.concat.editor.engine
 import android.content.Context
 import android.util.Log
 import android.view.Surface
+import app.concat.editor.ConcatApplication
 import app.concat.editor.ConcatNative
 import java.io.File
 import kotlinx.coroutines.channels.BufferOverflow
@@ -23,8 +24,13 @@ import uniffi.concat_mobile.setKeepAwake
  * finds it by name, so nothing in src/main names it.
  */
 @Suppress("unused") // Made by reflection in EngineFactory.
-class NativeEngineBridge(context: Context) : EngineBridge {
+class NativeEngineBridge(private val context: Context) : EngineBridge {
     override val isFake = false
+
+    companion object {
+        private const val AUTOMATION_PREFS = "app.concat.editor.automation"
+        private const val AUTOMATION_ENABLED = "enabled"
+    }
 
     private val _events = MutableSharedFlow<String>(
         extraBufferCapacity = 256,
@@ -55,6 +61,11 @@ class NativeEngineBridge(context: Context) : EngineBridge {
                 }
             },
         )
+        // The API server, on unless the person turned it off in Settings:
+        // an agent on this phone drives the editor through it.
+        if (automationEnabled()) {
+            startServer()
+        }
         // Starts the phone's text-to-speech, which offers itself to read
         // aloud once it is up.
         phoneVoice = AndroidPhoneVoice(context)
@@ -68,6 +79,37 @@ class NativeEngineBridge(context: Context) : EngineBridge {
     override fun call(request: String): String = api.call(request)
 
     override fun preview(projectPath: String): PreviewBridge = NativePreview(api.preview(projectPath))
+
+    private fun automationEnabled(): Boolean =
+        context.getSharedPreferences(AUTOMATION_PREFS, Context.MODE_PRIVATE).getBoolean(AUTOMATION_ENABLED, true)
+
+    private fun startServer() {
+        try {
+            val app = context.applicationContext as ConcatApplication
+            api.startServer(app.projectsDir.absolutePath, app.mediaDir.absolutePath)
+        } catch (error: Exception) {
+            Log.e("concat-server", "the API server would not start", error)
+        }
+    }
+
+    override fun serverEnabled(): Boolean = automationEnabled()
+
+    override fun serverAddress(): String = try {
+        api.serverAddress()
+    } catch (_: Exception) {
+        ""
+    }
+
+    override fun serverToken(): String = try {
+        api.serverToken()
+    } catch (_: Exception) {
+        ""
+    }
+
+    override fun setServerEnabled(enabled: Boolean) {
+        context.getSharedPreferences(AUTOMATION_PREFS, Context.MODE_PRIVATE).edit().putBoolean(AUTOMATION_ENABLED, enabled).apply()
+        if (enabled) startServer() else api.stopServer()
+    }
 }
 
 private class NativePreview(private val preview: Preview) : PreviewBridge {
