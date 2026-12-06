@@ -35,8 +35,12 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
   The server dies when the app is backgrounded (proven: TimeoutError with
   Concat backgrounded, OPEN on screen). Scope, type decision
   (`specialUse`, NOT `dataSync` — Android 15 caps dataSync at 6h/24h),
-  wiring points and verification are in PLAN.md Milestone 3. Next step is
-  to build it.
+  wiring points and verification are in PLAN.md Milestone 3.
+- 2026-12-06: Milestone 3 DROPPED by Aseem — "Nah I don't want it running
+  in background I need toggle on and off". No background service. The
+  Automation toggle ON/OFF in Settings is the only control: ON = server
+  up while the app is open, OFF = server stopped. The M3 scope stays in
+  PLAN.md as a record only. Do NOT build it.
 
 ## Next
 - 1. Build the base now (Dec 6 decision — supersedes the wait on #980):
@@ -54,15 +58,9 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
      in `SettingsScreen.kt` (toggle, address, token + copy).
 - 4. Milestone 1 CI + test — DONE Dec 6 (see Done above). The socket works
      on the phone; OpenCode drives it from AntiGem (agent/ on `main`).
-- 5. Milestone 3 (foreground service — NEXT STEP): keep the API server up
-     in the background, no split screen or popup needed. New
-     `automation/AutomationService.kt`, `specialUse` type + new
-     `FOREGROUND_SERVICE_SPECIAL_USE` permission, toggle starts/stops the
-     service in `SettingsViewModel.setAutomationEnabled`. No Rust change,
-     no token change. Full scope + verification in PLAN.md Milestone 3.
-     Do NOT change `agent/SKILL.md` until the service works — its "app
-     must be open on screen" line is still true for the installed APK.
-- 6. Milestone 2 (Intents + Deep Links — AFTER Milestone 3): intent filters
+- 5. Milestone 3 (foreground service) — DROPPED Dec 6 by Aseem. Do NOT
+     build it. The Automation toggle ON/OFF is the only control.
+- 6. Milestone 2 (Intents + Deep Links — NEXT STEP after M1): intent filters
      so clips shared from the gallery land in Concat; a custom URI scheme
      that launches the app and queues a render; documented for Tasker /
      Macrodroid / Automate. See PLAN.md Milestone 2. Does NOT replace the
@@ -91,13 +89,10 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
 - Fork APKs are debug-signed (no ANDROID_KEYSTORE secrets in the fork) —
   cannot update the official app install; see applicationId decision above.
 - Server dies when Android suspends the app process — agent editing works
-  while Concat is open on screen, not in the background. Milestone 3
-  (foreground service) is the fix; it is the next step, not a blocker.
-- Honest limit for Milestone 3: a foreground service keeps the process
-  alive while the phone is awake; deep sleep / Doze can still pause the
-  socket. No wake lock, no battery-optimization exemption without Aseem's
-  explicit decision — both cost battery. The 30+ min idle test in PLAN.md
-  measures the real behaviour.
+  while Concat is open on screen, not in the background. This is ACCEPTED
+  behavior, not a blocker: Aseem wants the Automation toggle ON/OFF as
+  the only control, no background running. Milestone 3 (foreground
+  service) was scoped then DROPPED Dec 6 — do not build it.
 
 ## Decisions
 - JSON-RPC socket first; MCP is a later bridge, not a fork change.
@@ -110,17 +105,16 @@ Full build plan: PLAN.md in this folder (also `~/workspace/concat-fork/PLAN.md`)
 - Milestone 2 (Intents + Deep Links) comes after Milestone 1 and does NOT
   replace the socket server — agents need the socket; intents are the
   regular-user / automation-app route.
-- Milestone 3 (foreground service) comes before Milestone 2 — background
-  serving is what Aseem asked for next, and it is what the editing agent
-  needs every day.
-- Foreground service type is `specialUse`, NOT `dataSync`: Android 15 caps
-  `dataSync` (and `mediaProcessing`) at 6 hours per 24 hours for apps
-  targeting API 35, then demotes the service — a server meant to stay up
-  indefinitely cannot use it. `specialUse` has no such cap. New permission
-  `FOREGROUND_SERVICE_SPECIAL_USE` only; no wake lock, no battery
-  exemption without Aseem's say-so.
+- Milestone 3 (foreground service) — DROPPED Dec 6 by Aseem: no background
+  running, the Automation toggle ON/OFF is the only control. The scope in
+  PLAN.md stays as a record only. Milestone 2 (Intents + Deep Links) is
+  the next step after Milestone 1.
+- Foreground service type was scoped as `specialUse`, NOT `dataSync`
+  (Android 15 caps `dataSync` at 6 hours per 24 hours for apps targeting
+  API 35) — moot now that M3 is dropped; kept here as a record in case
+  Aseem ever reverses the decision.
 - The socket edits projects of its own, never the one open on screen —
   same rule as desktop.
 - `agent/SKILL.md` changes WITH the code it describes: its "app must be
-  open on screen" line stays until Milestone 3 ships, then OpenCode
-  updates it in the same milestone.
+  open on screen" line stays — Milestone 3 is dropped, so no background
+  serving is coming.
