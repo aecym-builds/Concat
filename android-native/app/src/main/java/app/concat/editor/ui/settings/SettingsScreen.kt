@@ -3,12 +3,17 @@
 
 package app.concat.editor.ui.settings
 
+import android.Manifest
 import android.app.Application
 import android.content.ClipData
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import app.concat.editor.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -48,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -216,6 +222,22 @@ private fun AutomationCard(model: SettingsViewModel) {
     val context = LocalContext.current
     var showToken by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    // Reading clips from shared storage needs the media permission from
+    // API 33, or the old storage permission before that. The socket runs
+    // either way — without it only /sdcard reads stay blocked.
+    val askMedia = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    fun enableAutomation() {
+        val needed = if (Build.VERSION.SDK_INT >= 33) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+        if (missing.isNotEmpty()) askMedia.launch(missing)
+        model.setAutomationEnabled(true)
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -223,7 +245,7 @@ private fun AutomationCard(model: SettingsViewModel) {
         Text(stringResource(R.string.phoneSettings_automationNote), color = Palette.muted, fontSize = 12.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_automation), color = Palette.text, fontSize = 14.sp)
-            Switch(checked = automation.enabled, onCheckedChange = { model.setAutomationEnabled(it) })
+            Switch(checked = automation.enabled, onCheckedChange = { if (it) enableAutomation() else model.setAutomationEnabled(false) })
         }
         if (automation.enabled) {
             if (automation.address.isEmpty()) {
@@ -354,3 +376,4 @@ private fun shareLatestLog(context: Context): Boolean {
     context.startActivity(Intent.createChooser(send, context.getString(R.string.phoneSettings_shareLog)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     return true
 }
+

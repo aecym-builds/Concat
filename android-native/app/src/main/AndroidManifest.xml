@@ -13,6 +13,13 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Automation: the API reads clips from shared storage, asked for at
+         run time when the Automation switch is turned on. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <!-- Read aloud's phone voice: from Android 11 an app sees no text-to-speech
          engine unless it says it looks for one. -->
