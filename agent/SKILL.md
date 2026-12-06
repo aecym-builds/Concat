@@ -50,7 +50,7 @@ Examples:
 python3 ~/concat_client.py project.create location=/storage/emulated/0/Android/data/app.concat.editor.fork/files/Concat name=Reel
 
 # what is in a clip (no project touched)
-python3 ~/concat_client.py media.probe file=/sdcard/DCIM/Camera/VID_20261206_101500.mp4
+python3 ~/concat_client.py media.probe path=/sdcard/DCIM/Camera/VID_20261206_101500.mp4
 
 # import a clip into the project bin (path = project folder)
 python3 ~/concat_client.py media.import path=/storage/emulated/0/Android/data/app.concat.editor.fork/files/Concat/Reel file=/sdcard/DCIM/Camera/VID_20261206_101500.mp4
